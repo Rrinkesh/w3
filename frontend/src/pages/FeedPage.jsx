@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, Flame, Image as ImageIcon, Plus, User } from 'lucide-react';
+import { Clock, Flame, Image as ImageIcon, Plus, Sparkles, User, X } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import CreatePost from '../components/CreatePost';
 import PostCard from '../components/PostCard';
@@ -29,6 +29,7 @@ export default function FeedPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [likesPost, setLikesPost] = useState(null);
+  const [lightboxImg, setLightboxImg] = useState('');
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -99,7 +100,6 @@ export default function FeedPage() {
     }
   };
 
-  // Instant optimistic like toggle
   const handleLike = async (id) => {
     const target = posts.find((p) => p.id === id);
     if (!target || !user) return;
@@ -121,7 +121,6 @@ export default function FeedPage() {
     }
   };
 
-  // Instant optimistic comment add
   const handleComment = async (id, text) => {
     const target = posts.find((p) => p.id === id);
     if (!target || !user) return;
@@ -161,32 +160,67 @@ export default function FeedPage() {
       <Navbar search={search} onSearch={setSearch} />
 
       <main className="feed-container">
+        {isAuth && (
+          <div className="member-strip">
+            <span>Welcome back, <strong>{user.username}</strong></span>
+            <span className="member-pill">
+              <Sparkles size={12} /> {pagination.totalPosts} live posts
+            </span>
+          </div>
+        )}
+
         <CreatePost onSubmit={handleCreate} inputRef={composerRef} />
 
-        <div className="tabs">
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                className={`tab ${tab === t.id ? 'active' : ''}`}
-                onClick={() => selectTab(t)}
-              >
-                <Icon size={14} />
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
+        <div className="tabs-row">
+          <div className="tabs">
+            {TABS.map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`tab ${tab === t.id ? 'active' : ''}`}
+                  onClick={() => selectTab(t)}
+                >
+                  <Icon size={14} />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {!loading && (
+            <span className="feed-count">
+              {pagination.totalPosts} {pagination.totalPosts === 1 ? 'post' : 'posts'}
+            </span>
+          )}
         </div>
 
         {error && <div className="card error-banner">{error}</div>}
 
         {loading ? (
-          <div className="card status-box muted">Loading posts...</div>
+          [0, 1, 2].map((i) => (
+            <div key={i} className="card skeleton" aria-hidden="true">
+              <div className="skeleton-row">
+                <div className="skel skel-circle" />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="skel" style={{ width: '34%', height: 13 }} />
+                  <div className="skel" style={{ width: '18%', height: 10 }} />
+                </div>
+              </div>
+              <div className="skel" style={{ width: '90%', height: 13 }} />
+              <div className="skel" style={{ width: '68%', height: 13 }} />
+              {i === 0 && <div className="skel" style={{ width: '100%', height: 210, borderRadius: 12 }} />}
+            </div>
+          ))
         ) : posts.length === 0 ? (
-          <div className="card status-box muted">
-            {debouncedSearch ? `No posts matched "${debouncedSearch}".` : 'No posts yet. Be the first to share!'}
+          <div className="card status-box">
+            <span className="empty-icon"><Sparkles size={24} /></span>
+            <strong>{debouncedSearch ? 'No matching posts' : 'No posts yet'}</strong>
+            <p className="muted small">
+              {debouncedSearch
+                ? `Nothing matched "${debouncedSearch}". Try a different keyword.`
+                : 'Be the first to share a photo or update with the community!'}
+            </p>
           </div>
         ) : (
           <>
@@ -199,6 +233,7 @@ export default function FeedPage() {
                 onDeleteComment={handleDeleteComment}
                 onDelete={handleDelete}
                 onShowLikes={setLikesPost}
+                onOpenImage={setLightboxImg}
               />
             ))}
 
@@ -221,7 +256,6 @@ export default function FeedPage() {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation */}
       <nav className="bottom-nav">
         {TABS.slice(0, 2).map((t) => {
           const Icon = t.icon;
@@ -256,6 +290,15 @@ export default function FeedPage() {
       </nav>
 
       <LikesModal post={likesPost} onClose={() => setLikesPost(null)} />
+
+      {lightboxImg && (
+        <div className="lightbox-backdrop" onClick={() => setLightboxImg('')}>
+          <button type="button" className="lightbox-close" onClick={() => setLightboxImg('')} aria-label="Close">
+            <X size={22} />
+          </button>
+          <img src={lightboxImg} alt="Full view" onClick={(e) => e.stopPropagation()} />
+        </div>
+      )}
     </>
   );
 }

@@ -11,7 +11,10 @@ export default function Navbar({ search, onSearch }) {
       <div className="navbar-inner">
         <Link to="/" className="brand">
           <span className="brand-mark">TP</span>
-          <span className="brand-title">TaskPlanet Social</span>
+          <span className="brand-text">
+            <span className="brand-title">TaskPlanet</span>
+            <span className="brand-sub">Social Feed</span>
+          </span>
         </Link>
 
         <div className="search-box">
@@ -23,7 +26,7 @@ export default function Navbar({ search, onSearch }) {
             onChange={(e) => onSearch(e.target.value)}
           />
           {search && (
-            <button type="button" className="icon-btn" onClick={() => onSearch('')} aria-label="Clear">
+            <button type="button" className="icon-btn" onClick={() => onSearch('')} aria-label="Clear search">
               <X size={14} />
             </button>
           )}
@@ -36,7 +39,7 @@ export default function Navbar({ search, onSearch }) {
                 <Avatar name={user.username} color={user.avatarColor} size={28} />
                 <span className="user-chip-name">{user.username}</span>
               </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={logout} title="Log out">
                 <LogOut size={15} />
                 <span className="hide-mobile">Logout</span>
               </button>
