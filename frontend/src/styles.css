@@ -41,7 +41,7 @@ img { display: block; max-width: 100%; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 9px 16px; border-radius: 999px; border: 1px solid transparent;
-  font-weight: 600; font-size: 14px; transition: 160ms ease;
+  font-weight: 600; font-size: 14px; white-space: nowrap; flex-shrink: 0; transition: 160ms ease;
 }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .btn-sm { padding: 7px 13px; font-size: 13px; }

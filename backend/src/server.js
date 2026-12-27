@@ -13,15 +13,18 @@ function createApp() {
 
   const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   app.use(
     cors({
-      origin: (origin, cb) =>
-        !origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)
+      origin: (origin, cb) => {
+        if (!origin) return cb(null, true);
+        const clean = origin.replace(/\/+$/, '');
+        return allowedOrigins.includes('*') || allowedOrigins.includes(clean)
           ? cb(null, true)
-          : cb(new Error('CORS blocked')),
+          : cb(new Error(`CORS blocked for ${origin}`));
+      },
     })
   );
 
