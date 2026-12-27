@@ -1,0 +1,253 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Clock, Flame, Image as ImageIcon, Plus, User } from 'lucide-react';
+import Navbar from '../components/Navbar';
+import CreatePost from '../components/CreatePost';
+import PostCard from '../components/PostCard';
+import LikesModal from '../components/LikesModal';
+import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
+
+const TABS = [
+  { id: 'recent', label: 'Recent', sort: 'recent', filter: 'all', icon: Clock },
+  { id: 'popular', label: 'Most Liked', sort: 'popular', filter: 'all', icon: Flame },
+  { id: 'images', label: 'Photos', sort: 'recent', filter: 'images', icon: ImageIcon },
+  { id: 'mine', label: 'My Posts', sort: 'recent', filter: 'mine', icon: User, auth: true },
+];
+
+export default function FeedPage() {
+  const { user, isAuth } = useAuth();
+  const navigate = useNavigate();
+  const composerRef = useRef(null);
+
+  const [tab, setTab] = useState('recent');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [posts, setPosts] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, totalPosts: 0, totalPages: 1, hasNextPage: false });
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState('');
+  const [likesPost, setLikesPost] = useState(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    if (!isAuth && tab === 'mine') setTab('recent');
+  }, [isAuth, tab]);
+
+  const loadPosts = useCallback(
+    async (page = 1, append = false) => {
+      const cfg = TABS.find((t) => t.id === tab) || TABS[0];
+      append ? setLoadingMore(true) : setLoading(true);
+      if (!append) setError('');
+      try {
+        const data = await api.getPosts({
+          page,
+          limit: 6,
+          sort: cfg.sort,
+          filter: cfg.filter,
+          search: debouncedSearch,
+        });
+        setPosts((prev) => (append ? [...prev, ...data.posts] : data.posts));
+        setPagination(data.pagination);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [tab, debouncedSearch]
+  );
+
+  useEffect(() => {
+    loadPosts(1, false);
+  }, [loadPosts, isAuth]);
+
+  const replacePost = (updated) => {
+    setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    if (likesPost?.id === updated.id) setLikesPost(updated);
+  };
+
+  const handleCreate = async (payload) => {
+    const { post } = await api.createPost(payload);
+    setPosts((prev) => [post, ...prev]);
+    setPagination((p) => ({ ...p, totalPosts: p.totalPosts + 1 }));
+  };
+
+  const handleDelete = async (id) => {
+    const prev = posts;
+    setPosts((list) => list.filter((p) => p.id !== id));
+    try {
+      await api.deletePost(id);
+      setPagination((p) => ({ ...p, totalPosts: Math.max(0, p.totalPosts - 1) }));
+    } catch (err) {
+      setPosts(prev);
+      setError(err.message);
+    }
+  };
+
+  // Instant optimistic like toggle
+  const handleLike = async (id) => {
+    const target = posts.find((p) => p.id === id);
+    if (!target || !user) return;
+    const willLike = !target.likedByMe;
+    replacePost({
+      ...target,
+      likedByMe: willLike,
+      likesCount: target.likesCount + (willLike ? 1 : -1),
+      likedBy: willLike
+        ? [...target.likedBy, { userId: user.id, username: user.username }]
+        : target.likedBy.filter((l) => l.userId !== user.id),
+    });
+    try {
+      const { post } = await api.toggleLike(id);
+      replacePost(post);
+    } catch (err) {
+      replacePost(target);
+      setError(err.message);
+    }
+  };
+
+  // Instant optimistic comment add
+  const handleComment = async (id, text) => {
+    const target = posts.find((p) => p.id === id);
+    if (!target || !user) return;
+    replacePost({
+      ...target,
+      commentsCount: target.commentsCount + 1,
+      comments: [
+        ...target.comments,
+        { id: `tmp-${Date.now()}`, userId: user.id, username: user.username, avatarColor: user.avatarColor, text, createdAt: new Date().toISOString() },
+      ],
+    });
+    try {
+      const { post } = await api.addComment(id, text);
+      replacePost(post);
+    } catch (err) {
+      replacePost(target);
+      setError(err.message);
+    }
+  };
+
+  const handleDeleteComment = async (postId, commentId) => {
+    try {
+      const { post } = await api.deleteComment(postId, commentId);
+      replacePost(post);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const selectTab = (t) => {
+    if (t.auth && !isAuth) return navigate('/login');
+    setTab(t.id);
+  };
+
+  return (
+    <>
+      <Navbar search={search} onSearch={setSearch} />
+
+      <main className="feed-container">
+        <CreatePost onSubmit={handleCreate} inputRef={composerRef} />
+
+        <div className="tabs">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={`tab ${tab === t.id ? 'active' : ''}`}
+                onClick={() => selectTab(t)}
+              >
+                <Icon size={14} />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {error && <div className="card error-banner">{error}</div>}
+
+        {loading ? (
+          <div className="card status-box muted">Loading posts...</div>
+        ) : posts.length === 0 ? (
+          <div className="card status-box muted">
+            {debouncedSearch ? `No posts matched "${debouncedSearch}".` : 'No posts yet. Be the first to share!'}
+          </div>
+        ) : (
+          <>
+            {posts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                onLike={handleLike}
+                onComment={handleComment}
+                onDeleteComment={handleDeleteComment}
+                onDelete={handleDelete}
+                onShowLikes={setLikesPost}
+              />
+            ))}
+
+            <div className="pagination">
+              <span className="muted small">
+                Showing {posts.length} of {pagination.totalPosts} posts · Page {pagination.page}/{pagination.totalPages}
+              </span>
+              {pagination.hasNextPage && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={loadingMore}
+                  onClick={() => loadPosts(pagination.page + 1, true)}
+                >
+                  {loadingMore ? 'Loading...' : 'Load More Posts'}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="bottom-nav">
+        {TABS.slice(0, 2).map((t) => {
+          const Icon = t.icon;
+          return (
+            <button key={t.id} type="button" className={tab === t.id ? 'active' : ''} onClick={() => selectTab(t)}>
+              <Icon size={20} />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className="fab"
+          onClick={() => {
+            if (!isAuth) return navigate('/login');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setTimeout(() => composerRef.current?.focus(), 200);
+          }}
+          aria-label="Create post"
+        >
+          <Plus size={22} />
+        </button>
+        {TABS.slice(2).map((t) => {
+          const Icon = t.icon;
+          return (
+            <button key={t.id} type="button" className={tab === t.id ? 'active' : ''} onClick={() => selectTab(t)}>
+              <Icon size={20} />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <LikesModal post={likesPost} onClose={() => setLikesPost(null)} />
+    </>
+  );
+}
