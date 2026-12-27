@@ -1,4 +1,5 @@
-const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+const rawBase = (import.meta.env.VITE_API_URL || '/api').trim().replace(/\/+$/, '');
+const API_BASE = rawBase.endsWith('/api') ? rawBase : `${rawBase}/api`;
 const TOKEN_KEY = 'tp_token';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);

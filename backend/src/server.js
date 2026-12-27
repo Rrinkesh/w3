@@ -16,15 +16,23 @@ function createApp() {
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
+  const isAllowedOrigin = (origin) => {
+    if (!origin) return true;
+    const clean = origin.replace(/\/+$/, '');
+    return allowedOrigins.some((pattern) => {
+      if (pattern === '*' || pattern === clean) return true;
+      if (pattern.includes('*')) {
+        const regex = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+        return regex.test(clean);
+      }
+      return false;
+    });
+  };
+
   app.use(
     cors({
-      origin: (origin, cb) => {
-        if (!origin) return cb(null, true);
-        const clean = origin.replace(/\/+$/, '');
-        return allowedOrigins.includes('*') || allowedOrigins.includes(clean)
-          ? cb(null, true)
-          : cb(new Error(`CORS blocked for ${origin}`));
-      },
+      origin: (origin, cb) =>
+        isAllowedOrigin(origin) ? cb(null, true) : cb(new Error(`CORS blocked for ${origin}`)),
     })
   );
 
