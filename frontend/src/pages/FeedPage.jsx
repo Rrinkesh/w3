@@ -52,9 +52,17 @@ export default function FeedPage() {
           filter: cfg.filter,
           search: debouncedSearch,
         });
-        setPosts((prev) => (append ? [...prev, ...data.posts] : data.posts));
-        setPagination(data.pagination);
+        const nextPosts = Array.isArray(data?.posts) ? data.posts : [];
+        const nextPagination = data?.pagination || {
+          page,
+          totalPosts: nextPosts.length,
+          totalPages: 1,
+          hasNextPage: false,
+        };
+        setPosts((prev) => (append ? [...prev, ...nextPosts] : nextPosts));
+        setPagination(nextPagination);
       } catch (err) {
+        if (!append) setPosts([]);
         setError(err.message);
       } finally {
         setLoading(false);

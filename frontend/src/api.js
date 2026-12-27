@@ -16,7 +16,16 @@ async function request(path, { method = 'GET', body, token } = {}) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      res.ok
+        ? 'API misconfigured: set VITE_API_URL in Vercel to your Render backend URL (ending with /api).'
+        : `Request failed (${res.status}).`
+    );
+  }
+
+  const data = await res.json();
   if (!res.ok) throw new Error(data.message || `Request failed (${res.status})`);
   return data;
 }

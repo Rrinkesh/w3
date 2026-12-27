@@ -12,7 +12,13 @@ export function AuthProvider({ children }) {
     if (!token) return;
     api
       .me(token)
-      .then((res) => setUser(res.user))
+      .then((res) => {
+        if (res?.user) setUser(res.user);
+        else {
+          setToken(null);
+          setUser(null);
+        }
+      })
       .catch(() => {
         setToken(null);
         setUser(null);
